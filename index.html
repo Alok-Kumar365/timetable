@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corporate Schedule Manager</title>
+    <style>
+        /* CSS STYLES START HERE */
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --light: #f8f9fa;
+            --dark: #343a40;
+            --border: #dee2e6;
+            --start-hour: 8; /* Schedule starts at 8:00 */
+            --end-hour: 20;  /* Schedule ends at 20:00 */
+            --row-height: 50px; /* Height of one hour slot */
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(-45deg, #f8f9fa, #e9ecef, #dfe6e9, #f1f3f5);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--dark);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+        .subtitle { font-size: 0.9rem; color: #6c757d; font-weight: normal; }
+
+        /* Controls Section */
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: flex-end;
+            margin-bottom: 30px;
+        }
+
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; font-weight: 600; color: #6c757d; }
+        
+        input, select {
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 1rem;
+            background-color: #fff;
+            color: var(--dark);
+        }
+        
+        input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            font-size: 0.9rem;
+        }
+
+        #addBtn { background-color: var(--accent); color: white; }
+        #addBtn:hover { background-color: #2980b9; }
+        #printBtn { background-color: var(--primary); color: white; margin-left: auto; }
+        #resetBtn { background-color: white; color: #e74c3c; border: 1px solid #e74c3c; }
+        #resetBtn:hover { background-color: #fff5f5; }
+
+        /* Timetable Grid */
+        .timetable {
+            display: grid;
+            /* 1 col for time labels, 7 cols for days */
+            grid-template-columns: 60px repeat(7, 1fr);
+            /* Calculate rows based on hours */
+            grid-template-rows: 40px repeat(12, var(--row-height)); 
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        /* Header Cells (Days) */
+        .header {
+            background-color: #f1f3f5;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        /* Time Slots Sidebar */
+        .time-marker {
+            display: flex;
+            justify-content: center;
+            align-items: start; /* Align text to top of line */
+            font-size: 0.75rem;
+            color: #adb5bd;
+            border-top: 1px solid var(--border);
+            padding-top: 5px;
+            grid-column: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Grid Lines for content area */
+        .grid-bg {
+            grid-column: 2 / -1;
+            grid-row: 2 / -1;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(12, 1fr);
+            pointer-events: none; /* Let clicks pass through to events */
+            z-index: 0;
+        }
+        
+        .grid-bg div {
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* The Actual Event Block */
+        .event {
+            padding: 4px 8px;
+            border-radius: 3px;
+            color: white;
+            font-size: 0.8rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            z-index: 1;
+            cursor: pointer;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: left;
+            margin: 1px; /* Gap between tight events */
+            transition: transform 0.1s;
+            border-left: 3px solid rgba(0,0,0,0.2);
+        }
+        
+        .event:hover {
+            transform: scale(1.02);
+            z-index: 10;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .event strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .event span { font-size: 0.7rem; opacity: 0.9; display: block; }
+
+        /* Print Logic */
+        @media print {
+            .controls { display: none; }
+            header { border: none; margin-bottom: 10px; }
+            body { background: white; padding: 0; }
+            .timetable { box-shadow: none; border: 1px solid #ccc; }
+            .event { box-shadow: none; border: 1px solid #000; color: black !important; background: #eee !important; }
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1>Corporate Schedule Manager</h1>
+            <div class="subtitle">Internal Resource Planning</div>
+        </div>
+        <div style="font-size: 0.9rem; color: #6c757d;" id="currentDate"></div>
+    </header>
+
+    <div class="controls">
+        <div class="input-group">
+            <label>Event Name</label>
+            <input type="text" id="eventName" placeholder="e.g. Client Meeting">
+        </div>
+        
+        <div class="input-group">
+            <label>Day</label>
+            <select id="eventDay">
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+                <option value="7">Sunday</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>Start Time</label>
+            <input type="time" id="startTime" value="09:00">
+        </div>
+
+        <div class="input-group">
+            <label>End Time</label>
+            <input type="time" id="endTime" value="10:00">
+        </div>
+
+        <div class="input-group">
+            <label>Color</label>
+            <input type="color" id="eventColor" value="#3498db">
+        </div>
+
+        <button id="addBtn">Add Event</button>
+        <button id="resetBtn">Reset</button>
+        <button id="printBtn" onclick="window.print()">Print / PDF</button>
+    </div>
+
+    <div class="timetable" id="timetable">
+        <!-- Headers -->
+        <div class="header" style="grid-column: 1;">Time</div>
+        <div class="header" style="grid-column: 2;">Mon</div>
+        <div class="header" style="grid-column: 3;">Tue</div>
+        <div class="header" style="grid-column: 4;">Wed</div>
+        <div class="header" style="grid-column: 5;">Thu</div>
+        <div class="header" style="grid-column: 6;">Fri</div>
+        <div class="header" style="grid-column: 7;">Sat</div>
+        <div class="header" style="grid-column: 8;">Sun</div>
+
+        <!-- Time Markers (8:00 to 20:00) -->
+        <!-- Generated by JS for cleaner HTML -->
+    </div>
+
+    <script>
+        // CONFIGURATION
+        const startHour = 8; // 8 AM
+        const endHour = 20;  // 8 PM
+        const timeTable = document.getElementById('timetable');
+        const STORAGE_KEY = 'corporate_timetable_events';
+
+        // Set Date
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+        // 1. Initialize Grid Background & Time Markers
+        function initTimetable() {
+            // Generate Time Labels (Rows)
+            for (let i = startHour; i < endHour; i++) {
+                const timeLabel = document.createElement('div');
+                timeLabel.className = 'time-marker';
+                // Format time nicely (e.g. 9:00 AM)
+                const displayHour = i > 12 ? i - 12 : i;
+                const suffix = i >= 12 ? 'PM' : 'AM';
+                timeLabel.innerText = `${displayHour}:00 ${suffix}`;
+                timeLabel.style.gridRow = (i - startHour) + 2; // +2 accounts for Header row
+                timeTable.appendChild(timeLabel);
+            }
+
+            // Generate Grid Background Lines (Optional visual aid)
+            const bgLayer = document.createElement('div');
+            bgLayer.className = 'grid-bg';
+            // Create cells for the grid background
+            for(let i=0; i< (endHour - startHour) * 7; i++) {
+                bgLayer.appendChild(document.createElement('div'));
+            }
+            timeTable.appendChild(bgLayer);
+            
+            loadEvents();
+        }
+
+        // 2. Add Event Logic
+        document.getElementById('addBtn').addEventListener('click', () => {
+            const name = document.getElementById('eventName').value;
+            const day = parseInt(document.getElementById('eventDay').value);
+            const startVal = document.getElementById('startTime').value;
+            const endVal = document.getElementById('endTime').value;
+            const color = document.getElementById('eventColor').value;
+
+            if (name === "" || !startVal || !endVal) {
+                alert("Please fill in all fields");
+                return;
+            }
+
+            // Convert Time to Decimal (e.g., 9:30 -> 9.5)
+            const startDecimal = timeToDecimal(startVal);
+            const endDecimal = timeToDecimal(endVal);
+
+            // Validation
+            if (startDecimal >= endDecimal) {
+                alert("End time must be after start time");
+                return;
+            }
+            if (startDecimal < startHour || endDecimal > endHour) {
+                alert(`Time must be between ${startHour}:00 and ${endHour}:00`);
+                return;
+            }
+
+            const eventObj = {
+                id: Date.now(),
+                name,
+                day,
+                startDecimal,
+                endDecimal,
+                color,
+                startVal,
+                endVal
+            };
+
+            saveEventToStorage(eventObj);
+            renderEvent(eventObj);
+        });
+
+        // Helper: Convert "09:30" to 9.5
+        function timeToDecimal(t) {
+            const [h, m] = t.split(':').map(Number);
+            return h + m / 60;
+        }
+
+        // 3. Create the Visual Block
+        function renderEvent(event) {
+            const eventDiv = document.createElement('div');
+            eventDiv.className = 'event';
+            eventDiv.innerHTML = `<strong>${event.name}</strong><span>${event.startVal} - ${event.endVal}</span>`;
+            eventDiv.style.backgroundColor = event.color;
+            eventDiv.dataset.id = event.id;
+
+            // CSS Grid Positioning logic
+            // Column: Day + 1 (because column 1 is time labels)
+            eventDiv.style.gridColumn = event.day + 1;
+
+            // Row Calculation:
+            // (Time - StartHour) + 2 (Header offset)
+            const startInt = Math.floor(event.startDecimal);
+            const duration = event.endDecimal - event.startDecimal;
+            
+            // Position it on the integer grid line
+            eventDiv.style.gridRowStart = (startInt - startHour) + 2;
+            eventDiv.style.gridRowEnd = `span 1`; // Base span
+            
+            // Fine tuning with margins and height to support minutes (e.g. 9:15)
+            // 50px is our --row-height
+            const minutesOffset = (event.startDecimal - startInt) * 50; 
+            const heightPx = duration * 50;
+
+            eventDiv.style.marginTop = `${minutesOffset}px`;
+            eventDiv.style.height = `${heightPx}px`;
+            
+            // Delete on click
+            eventDiv.title = "Click to delete";
+            eventDiv.onclick = function() {
+                if(confirm(`Delete event "${event.name}"?`)) {
+                    eventDiv.remove();
+                    removeEventFromStorage(event.id);
+                }
+            };
+
+            timeTable.appendChild(eventDiv);
+        }
+
+        // 4. Storage Logic
+        function saveEventToStorage(event) {
+            const events = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            events.push(event);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+        }
+
+        function removeEventFromStorage(id) {
+            let events = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            events = events.filter(e => e.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+        }
+
+        function loadEvents() {
+            const events = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            events.forEach(renderEvent);
+        }
+
+        // 5. Reset Button
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if(confirm("Are you sure you want to clear the entire schedule? This cannot be undone.")) {
+                const events = document.querySelectorAll('.event');
+                events.forEach(e => e.remove());
+                localStorage.removeItem(STORAGE_KEY);
+            }
+        });
+
+        // Initialize on load
+        initTimetable();
+
+    </script>
+</body>
+</html>
